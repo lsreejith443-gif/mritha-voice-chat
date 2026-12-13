@@ -12,12 +12,12 @@ function load(){
   return loading;
 }
 
-self.onmessage=async ({data:{id,question,notes}})=>{
+self.onmessage=async ({data:{id,question}})=>{
   try{
     const generator=await load();
-    const system='You are an engineering study tutor. Explain one concept in two or three short sentences. Answer the question directly, state assumptions, and admit uncertainty. If worked notes are supplied, use their equations and values. Do not invent calculations, citations or diagrams. Keep the guidance for safe educational use.';
+    const system='You are an engineering study tutor. Explain one concept in two or three short sentences. Answer the question directly, state assumptions, and admit uncertainty. Do not invent calculations, citations or diagrams. Keep the guidance for safe educational use.';
     const clean=value=>value.replace(/<\|[^|]*\|>/g,'');
-    const content=(notes?'Worked board notes:\n'+clean(notes)+'\n\n':'')+'Student question: '+clean(question);
+    const content=clean(question);
     const [result]=await generator([{role:'system',content:system},{role:'user',content}],{
       max_new_tokens:100,do_sample:false,repetition_penalty:1.1
     });

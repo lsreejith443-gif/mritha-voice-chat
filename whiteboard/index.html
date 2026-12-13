@@ -23,14 +23,14 @@
     <aside class="library card">
       <h2>Topics</h2><div id="topics" class="topics"></div>
       <details id="tutor-panel">
-        <summary>Ask the AI tutor</summary>
+        <summary>Ask the tutor</summary>
         <form id="tutor-form">
           <label for="followup" class="sr">Tutor question</label>
           <textarea id="followup" rows="3" maxlength="900" placeholder="Ask a follow-up or about another topic"></textarea>
           <button type="submit" id="tutor-send">Ask tutor</button>
           <button type="button" id="tutor-stop" hidden>Stop</button>
         </form>
-        <p class="muted">Optional text explanation. First use loads about 512 MB. Check AI explanations against course sources.</p>
+        <p class="muted">Current-board answers use the worked solution. Other questions can load the optional 512 MB AI model. Check AI explanations against course sources.</p>
         <div id="tutor-answer" role="status"></div>
       </details>
     </aside>
@@ -54,6 +54,6 @@
     </aside>
   </div>
 </main>
-<script type="module" src="board.js?v=1"></script>
+<script type="module" src="board.js?v=2"></script>
 </body>
 </html>

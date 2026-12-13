@@ -142,3 +142,18 @@ export function identify(question){
   }
   return {topic,parameters};
 }
+
+const followupSteps={
+  beam:[[/moment|\bpeak\b|\bwhy\b/i,[1,3]],[/reaction|support|balance/i,[1,2]]],
+  divider:[[/output|why|fraction/i,[1,2,3]],[/current|series/i,[0,1]]],
+  rc:[[/time constant|\btau\b|percentage|63|99/i,[1,3]],[/curve|charg|why/i,[1,2,3]]],
+  gear:[[/speed|rpm|rotate|direction/i,[1,2]],[/torque|force/i,[1,3]],[/ratio|teeth/i,[0,1,2]]],
+  stress:[[/strain|modulus|stretch|elongation/i,[1,2,3]],[/stress|force|area/i,[0,1]]]
+};
+
+export function explainBoard(topic,question,solution){
+  const explicit=/\bstep\s+([1-4])\b/i.exec(question);
+  const indices=explicit?[Number(explicit[1])-1]:followupSteps[topic].find(([pattern])=>pattern.test(question))?.[1];
+  const steps=indices?indices.map(index=>solution.steps[index]):solution.steps;
+  return steps.map(item=>item.title+'\n'+item.math+'\n'+item.note).join('\n\n');
+}

@@ -1,4 +1,4 @@
-import {lessons,identify} from './lessons.js';
+import {lessons,identify,explainBoard} from './lessons.js?v=2';
 import {drawBoard,boardSize} from './sketch.js';
 
 const get=id=>document.getElementById(id);
@@ -159,8 +159,19 @@ get('tutor-form').onsubmit=event=>{
   const question=tutorQuestion.value.trim();
   if(!question||tutorSend.disabled)return;
   const relevant=identify(question);
-  const context=relevant?.topic===topic||/\b(this|the sketch|the board|that result|step \d|this equation)\b/i.test(question);
-  const notes=context?solution.steps.map(item=>item.title+': '+item.math+' '+item.note).join('\n'):'';
+  const context=relevant?.topic===topic||(!relevant&&/\b(?:the sketch|the board|that result|step \d|this equation|this diagram)\b/i.test(question));
+  if(context){
+    tutorAnswer.textContent=explainBoard(topic,question,solution);
+    return;
+  }
+  if(relevant?.topic){
+    tutorAnswer.textContent='Open the '+lessons[relevant.topic].title.toLowerCase()+' topic for its sketch and worked solution.';
+    return;
+  }
+  if(relevant?.unsupported){
+    tutorAnswer.textContent=relevant.unsupported;
+    return;
+  }
   const id=++request;
   tutorSend.disabled=true;
   tutorStop.hidden=false;
@@ -172,10 +183,10 @@ get('tutor-form').onsubmit=event=>{
     tutorAnswer.textContent=message;
   };
   try{
-    tutor??=new Worker(new URL('./tutor.js?v=1',import.meta.url),{type:'module'});
+    tutor??=new Worker(new URL('./tutor.js?v=2',import.meta.url),{type:'module'});
     tutor.onmessage=({data})=>{if(data.id===id)end(data.answer||'The tutor could not answer. Try a shorter question.');};
     tutor.onerror=()=>{tutor?.terminate();tutor=null;end('The tutor could not load. Check the connection and try again.');};
-    tutor.postMessage({id,question,notes});
+    tutor.postMessage({id,question});
   }catch{end('The tutor is unavailable in this browser.');}
 };
 function stopTutor(){
