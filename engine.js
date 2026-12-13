@@ -95,10 +95,13 @@ self.addEventListener('message', async ({ data }) => {
     while (messages.length > 1 && tokens() > 1750) messages.splice(messages.length > 3 ? 2 : 0,2);
     if (tokens() > 1750) throw Error('Please shorten your message.');
     const question=messages.at(-1).content;
+    const olderReplies=new Set(messages.slice(0,-1).filter(message=>message.role==='assistant')
+      .map(message=>echoWords(message.content)).filter(words=>words.length>=4).map(words=>words.join(' ')));
     const generationOptions={logits_processor:[adjustScores],max_new_tokens:64,do_sample:false,repetition_penalty:1};
     const generateAnswer=async input=>{
       const [result]=await generator(input,generationOptions);
-      return removeEcho(result.generated_text.at(-1).content,question);
+      const candidate=removeEcho(result.generated_text.at(-1).content,question);
+      return olderReplies.has(echoWords(candidate).join(' '))?'':candidate;
     };
     let answer=await generateAnswer(dialogue());
     if(!answer){

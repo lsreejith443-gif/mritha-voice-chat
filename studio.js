@@ -22,7 +22,8 @@ function unlockAudio(){
 }
 const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 const recognition = Recognition ? new Recognition() : null;
-const storagePrefix = 'mritha:chat:';
+const storagePrefix = 'mritha:webchat:chat:';
+const activeChatKey = 'mritha:webchat:active';
 let history = [], threadId = '', active = false, muted = false, listening = false;
 let discard = false, pending = null, engine, restartTimer;
 
@@ -168,7 +169,7 @@ function pauseMic(){
   if(listening){discard=true;recognition.abort();}
 }
 function getWorker(){
-  engine ??= new Worker(new URL('./engine.js?v=webchat1',import.meta.url),{type:'module'});
+  engine ??= new Worker(new URL('./engine.js?v=webchat2',import.meta.url),{type:'module'});
   return engine;
 }
 function warmUp(){
@@ -213,6 +214,9 @@ function directAnswer(messages){
   ).filter(Boolean).at(-1);
   if (/\b(?:your (?:real )?name|what (?:are|were) you called|what (?:do|should|can) (?:i|we) call you|who are you|what are you)\b/.test(question)){
     return "My name is Mritha. I'm your AI voice assistant.";
+  }
+  if (/\b(?:what (?:can you do|you can do|are your capabilities)|how (?:can|could) you help(?: me)?|what can you help (?:me )?with)\b/.test(question)){
+    return "We can talk through ideas, practice a conversation, or chat about your day. You can type a message or start voice chat.";
   }
   if (/\b(?:what(?:'s| is) my name|do you (?:know|remember) my name|what (?:did i ask you to|do you) call me)\b/.test(question)){
     return userName ? "You told me to call you "+userName+"." : "I don't have your name in this conversation yet. What should I call you?";
@@ -371,7 +375,7 @@ function saveThread(){
   try{
     threadId ||= crypto.randomUUID();
     localStorage.setItem(storagePrefix+threadId,JSON.stringify({updated:Date.now(),messages:history}));
-    localStorage.setItem('mritha:active',threadId);
+    localStorage.setItem(activeChatKey,threadId);
     refreshThreads();
   }catch{}
 }
@@ -382,12 +386,12 @@ function openThread(chat){
   threadId=chat?.id || '';history=chat?.messages || [];
   log.replaceChildren();
   for(const item of history)addMessage(item.role,item.content);
-  try{localStorage.setItem('mritha:active',threadId);}catch{}
+  try{localStorage.setItem(activeChatKey,threadId);}catch{}
   refreshThreads();refresh();
 }
 threads.onchange=()=>openThread(savedThreads().find(chat=>chat.id===threads.value));
 byId('fresh').onclick=()=>openThread();
-try{openThread(savedThreads().find(chat=>chat.id===localStorage.getItem('mritha:active')));}
+try{openThread(savedThreads().find(chat=>chat.id===localStorage.getItem(activeChatKey)));}
 catch{openThread();}
 warmUp();
 
