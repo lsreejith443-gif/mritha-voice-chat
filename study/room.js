@@ -1,11 +1,13 @@
-import {demonstration} from './session.js?v=1';
+import {demonstration} from './session.js?v=2';
 import {readMaterial} from './materials.js?v=1';
+import {guidedLesson,practiceStep,assessPractice} from './guided.js?v=1';
 
 const byId=id=>document.getElementById(id);
 const board=byId('board-items'), goal=byId('goal'), notes=byId('notes'), question=byId('question');
 const progress=byId('progress'), voice=window.speechSynthesis;
 let steps=[], index=-1, revealed=0, speaking=false, sound=Boolean(voice), voiceRun=0, timer;
 let worker, waiting=false, requestId=0, requestTimer, fileId=0, example=false;
+let guided=null, guidedIndex=0, checking=false;
 const current=()=>steps[index];
 const element=(name,text,cls)=>{
   const node=document.createElement(name);
@@ -15,7 +17,7 @@ const element=(name,text,cls)=>{
 };
 
 function drawDiagram(item){
-  const labels={circuit:'Series circuit schematic',beam:'Beam and support schematic',gear:'Two meshing gears',curve:'Conceptual rising curve',flow:'Labeled flow diagram'};
+  const labels={circuit:'Series circuit schematic',capacitor:'Series RC charging circuit',beam:'Beam and support schematic',gear:'Two meshing gears',curve:'Conceptual rising curve',flow:'Labeled flow diagram'};
   if(item.diagram==='flow'){
     const flow=element('div','', 'figure flow');
     flow.setAttribute('aria-label',labels.flow);
@@ -36,9 +38,15 @@ function drawDiagram(item){
   }
   function circle(x,y,r){c.beginPath();c.arc(x,y,r,0,2*Math.PI);c.stroke();}
   function label(text,x,y){c.fillText(text,x,y);}
-  if(item.diagram==='circuit'){
+  if(item.diagram==='circuit'||item.diagram==='capacitor'){
     line([[140,123],[140,64],[307,64]]);
-    line([[307,64],[321,49],[339,79],[357,49],[375,79],[393,49],[409,64],[602,64],[602,211],[140,211],[140,157]]);
+    line([[307,64],[321,49],[339,79],[357,49],[375,79],[393,49],[409,64],[602,64]]);
+    if(item.diagram==='capacitor'){
+      line([[602,64],[602,119]]);line([[575,119],[629,119]]);
+      line([[575,147],[629,147]]);line([[602,147],[602,211]]);
+      label('Capacitor',667,140);
+    }else line([[602,64],[602,211]]);
+    line([[602,211],[140,211],[140,157]]);
     line([[112,121],[168,121]]);line([[124,157],[156,157]]);
     label('Source',94,245);label('Resistor',365,112);label('Return path',480,245);
   }else if(item.diagram==='beam'){
@@ -155,7 +163,7 @@ function pushStep(step){
 }
 
 function workerForLesson(){
-  worker??=new Worker(new URL('./tutor-worker.js?v=1',import.meta.url),{type:'module'});
+  worker??=new Worker(new URL('./tutor-worker.js?v=2',import.meta.url),{type:'module'});
   return worker;
 }
 function request(kind,prompt,initial=false){
@@ -166,8 +174,39 @@ function request(kind,prompt,initial=false){
     return false;
   }
   stopReading();stopRequest();
-  if(initial){steps=[];index=-1;revealed=0;}
+  if(initial){
+    steps=[];index=-1;revealed=0;
+    guided=notes.value.trim()?null:guidedLesson(target);
+    guidedIndex=0;checking=false;
+  }
   example=false;
+  function showGuided(step){
+    progress.textContent='Worked lesson · '+guided.topic;
+    pushStep(step);
+    return true;
+  }
+  if(guided){
+    if(initial)return showGuided(guided.steps[0]);
+    if(kind==='Quiz'||(kind==='Continue'&&guidedIndex+1>=guided.steps.length)){
+      checking=true;
+      return showGuided(practiceStep(guided.practice));
+    }
+    if(kind==='Continue'){
+      checking=false;
+      return showGuided(guided.steps[++guidedIndex]);
+    }
+    if(kind==='Question or practice answer'&&checking){
+      const assessment=assessPractice(guided.practice,prompt);
+      if(assessment){
+        checking=assessment.title!=='That is correct';
+        return showGuided(assessment);
+      }
+    }
+    if(kind==='Question or practice answer'&&guided.match.test(prompt)){
+      const step=guided.steps[guidedIndex];
+      return showGuided({...step,title:'Let’s look at '+guided.topic.toLowerCase()});
+    }
+  }
   waiting=true;render();
   progress.textContent='Preparing a board step…';
   const id=requestId;
@@ -209,10 +248,14 @@ byId('start').onclick=()=>{
 };
 byId('demo').onclick=()=>{
   stopReading();stopRequest();
+  guided={topic:'Ohm’s law',match:/ohm|current|voltage|resistance|^why\b/i,steps:demonstration.steps,
+    practice:{question:'A 12 V source is connected across a 4 Ω resistor. What is the current in amperes?',
+      hint:'Divide voltage by resistance.',answer:3,unit:'A',equation:'I = 12 V / 4 Ω = 3 A'}};
+  guidedIndex=0;checking=false;
   voice?.resume();
   goal.value=demonstration.goal;notes.value=demonstration.notes;
   example=true;steps=[...demonstration.steps];index=0;
-  progress.textContent='Worked example. Ask a question to continue with the AI tutor.';
+  progress.textContent='Worked example. Try the quick check or move to the next step.';
   present();
 };
 byId('sound').onclick=()=>{
@@ -232,7 +275,7 @@ byId('back').onclick=()=>{
   revealed=current().items.length;progress.textContent='Earlier step.';render();
 };
 byId('next').onclick=()=>{
-  if(example&&index+1<steps.length){index++;voice?.resume();present();return;}
+  if(example&&index+1<steps.length){index++;guidedIndex=index;voice?.resume();present();return;}
   if(index+1<steps.length){index++;present();return;}
   voice?.resume();
   request('Continue','Teach the next small step. Build on the board and avoid repeating the previous step.');

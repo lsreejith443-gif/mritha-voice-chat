@@ -1,4 +1,4 @@
-const stopWords=new Set(['about','what','where','which','would','could','should','explain','please','this','that','with','from','teach','show','step','next','give']);
+const stopWords=new Set(['about','what','where','which','would','could','should','explain','please','this','that','with','from','teach','show','step','next','give','the','and','for','how','are','you','can','find','help']);
 const limit=(value,n)=>String(value??'').trim().slice(0,n);
 const terms=text=>[...new Set((text.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu)||[]).filter(word=>!stopWords.has(word)))];
 
@@ -59,6 +59,13 @@ export function parseStep(output,question){
   if(!items.length && narration)items.push({kind:'note',text:narration});
   return {title:limit(fields.title,90)||'Work through the idea',narration:items.length&&addsContent(narration)?narration:'',
     items,check:limit(fields.check,220),hint:limit(fields.hint,230)};
+}
+
+export function addressesGoal(step,goal){
+  if(!step)return false;
+  const text=[step.title,step.narration,...step.items.map(item=>item.text||'')].join(' ').toLowerCase();
+  const keywords=terms(goal).filter(word=>!['lesson','topic','learn','reason','work','study','supplied','notes'].includes(word));
+  return !keywords.length||keywords.some(word=>text.includes(word.length>4?word.slice(0,-1):word));
 }
 
 export const demonstration={

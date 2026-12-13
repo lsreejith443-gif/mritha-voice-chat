@@ -1,4 +1,4 @@
-import {parseStep,relevantNotes} from './session.js?v=1';
+import {parseStep,relevantNotes,addressesGoal} from './session.js?v=2';
 
 let loading;
 function pipelineForTutor(){
@@ -44,7 +44,9 @@ self.onmessage=async ({data})=>{
       max_new_tokens:240,do_sample:false,repetition_penalty:1.1
     });
     const step=parseStep(result.generated_text.at(-1)?.content,question);
-    if(!step)throw Error('The tutor could not produce a usable board step. Try a more specific question.');
+    if(!step||(kind==='Begin'&&!addressesGoal(step,goal))){
+      throw Error('The model did not produce a relevant board step. Try a more specific goal or choose the worked example.');
+    }
     self.postMessage({id,step,usedNotes:Boolean(excerpt)});
   }catch(error){self.postMessage({id,error:error.message||'The tutoring model could not start.'});}
 };
