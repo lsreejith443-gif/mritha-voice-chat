@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#191e18">
+<title>Mritha · Chat and voice</title><link rel="stylesheet" href="studio.css?v=webchat1">
+</head>
+<body>
+<header><a href="./" class="brand">✳ mritha</a><button id="fresh" type="button">New chat</button></header>
+<main>
+<section class="stage" aria-label="Voice chat with Mritha">
+<canvas id="portrait" width="700" height="580" aria-hidden="true"></canvas>
+<h1>Talk to Mritha</h1><p id="status" role="status"></p>
+<div class="controls">
+<button id="mute" type="button" aria-pressed="false">Mute mic</button>
+<button id="mic" type="button" aria-pressed="false">Start voice chat</button>
+<button id="stop" type="button">Stop reply</button>
+</div>
+</section>
+<section class="conversation" aria-label="Chat with Mritha">
+<div class="bar"><h2>Chat</h2><select id="threads" aria-label="Conversation history"></select></div>
+<div id="scroll"><div id="log"></div></div>
+<form id="composer">
+<label for="prompt" class="sr-only">Message Mritha</label>
+<textarea id="prompt" rows="2" maxlength="2000" placeholder="Message Mritha…" required></textarea>
+<button id="send" type="submit">Send</button>
+</form>
+</section>
+</main>
+<script type="module" src="studio.js?v=webchat1"></script>
+</body></html>
+
+
+
+
+
