@@ -2,7 +2,17 @@
 
 [Open the deployed app](https://lsreejith443-gif.github.io/mritha-voice-chat/)
 
+[Open the interactive study room](https://lsreejith443-gif.github.io/mritha-voice-chat/study/)
+
 [Open the engineering whiteboard](https://lsreejith443-gif.github.io/mritha-voice-chat/whiteboard/)
+
+## Interactive study room
+
+Enter a topic, paste notes, or add a file, then select **Start lesson**. The tutor creates one teaching step at a time. It reveals notes, equations and supported conceptual sketches on the board as it narrates. **Ask** interrupts the current step and sends the student's question or practice answer with recent board context. **Next step**, **Hint**, **Quiz me**, and the playback controls let the student set the pace. **Try a worked example** opens a two-step Ohm's-law demonstration immediately.
+
+The study room extracts text from PDFs, text files, and PNG, JPEG or WebP images in the browser. It handles selectable PDF text and uses English OCR for images. Check extracted math and symbols in **Source notes**. Files can be up to 16 MB. PDF reading is capped at 20 pages and the tutor receives a short relevant excerpt. Handwriting, scanned PDFs, and figures may need manual transcription. The local Qwen model typically downloads about 512 MB on the first generated lesson and can still produce incorrect explanations. Sketches use a small set of supported diagram types, and browser speech voices vary by device.
+
+The implementation is in `study/`. `materials.js` reads source text, `session.js` parses and validates model steps, `tutor-worker.js` runs the model, and `room.js` handles the board and speech. The separate engineering whiteboard below provides formula-driven worked examples for checking calculations.
 
 ## Engineering whiteboard
 
