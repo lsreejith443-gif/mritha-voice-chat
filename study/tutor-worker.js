@@ -1,4 +1,4 @@
-import {parseStep,relevantNotes,addressesGoal} from './session.js?v=2';
+import {parseStep,relevantNotes,addressesGoal,sourceReadingStep} from './session.js?v=3';
 
 let loading;
 function pipelineForTutor(){
@@ -45,6 +45,8 @@ self.onmessage=async ({data})=>{
     });
     const step=parseStep(result.generated_text.at(-1)?.content,question);
     if(!step||(kind==='Begin'&&!addressesGoal(step,goal))){
+      const reading=sourceReadingStep(excerpt);
+      if(reading&&kind==='Begin'){self.postMessage({id,step:reading,usedNotes:true,sourceReading:true});return;}
       throw Error('The model did not produce a relevant board step. Try a more specific goal or choose the worked example.');
     }
     self.postMessage({id,step,usedNotes:Boolean(excerpt)});

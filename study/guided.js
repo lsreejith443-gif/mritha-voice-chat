@@ -1,4 +1,5 @@
 import {identify,lessons} from '../whiteboard/lessons.js?v=2';
+import {relevantNotes} from './session.js?v=3';
 
 const note=text=>({kind:'note',text});
 const equation=text=>({kind:'equation',text});
@@ -31,18 +32,22 @@ const configs={
   stress:{kind:null,match:/stress|strain|bar|tension|modulus/i,practice:{question:'An axial bar carries 1,000 N over 100 mm². What is the stress in MPa?',hint:'Use force divided by area. One N/mm² is one MPa.',answer:10,unit:'MPa',equation:'σ = 1,000/100 = 10 MPa'}}
 };
 
-export function guidedLesson(goal){
-  if(/\bcapacitor\b/i.test(goal)&&!/\brc\b|\d\s*(?:µf|uf|nf|kω)|discharg/i.test(goal))return capacitor();
-  const recognized=identify(goal);
+export function guidedLesson(goal,notes=''){
+  const source=notes.trim();
+  if(!source&&/\bcapacitor\b/i.test(goal)&&!/\brc\b|\d\s*(?:µf|uf|nf|kω)|discharg/i.test(goal))return capacitor();
+  const topicFromGoal=identify(goal);
+  const recognized=source?identify(goal+'\n'+relevantNotes(source,goal,goal)):topicFromGoal;
   if(!recognized?.topic)return null;
   const lesson=lessons[recognized.topic], config=configs[recognized.topic];
+  if(source&&(topicFromGoal?.unsupported||topicFromGoal?.topic&&topicFromGoal.topic!==recognized.topic
+      ||lesson.fields.some(field=>!(field.key in recognized.parameters))))return null;
   const input=Object.fromEntries(lesson.fields.map(field=>[field.key,recognized.parameters[field.key]??field.value]));
   if(lesson.fields.some(field=>!Number.isFinite(input[field.key])||input[field.key]<field.min||input[field.key]>field.max)||lesson.valid?.(input))return null;
   const {steps}=lesson.solve(input);
   const setup=lesson.fields.map(field=>field.label+' = '+format(input[field.key])+' '+field.unit).join(' · ');
-  return {topic:lesson.title,match:config.match,practice:config.practice,steps:steps.map((item,i)=>({
+  return {topic:lesson.title,fromNotes:Boolean(source),match:config.match,practice:config.practice,steps:steps.map((item,i)=>({
     title:item.title,narration:item.note,
-    items:[...(i===0?[note(setup),note(lesson.assumption),...(config.kind?[diagram(config.kind)]:[])]:[]),equation(item.math)],
+    items:[...(i===0?[note((source?'Values read from your notes · ':'')+setup),note(lesson.assumption),...(config.kind?[diagram(config.kind)]:[])]:[]),equation(item.math)],
     check:i===0?'Which quantities are given, and which one are you trying to find?':'',hint:i===0?'Start with the labeled inputs. Then identify the unknown in the worked equation.':''
   }))};
 }

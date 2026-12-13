@@ -68,6 +68,18 @@ export function addressesGoal(step,goal){
   return !keywords.length||keywords.some(word=>text.includes(word.length>4?word.slice(0,-1):word));
 }
 
+export function sourceReadingStep(excerpt){
+  const passage=limit(excerpt,780);
+  if(!passage)return null;
+  return {
+    title:'Work from the source',
+    narration:'Let’s start with this excerpt from your notes. Choose the term, equation, or step you want to work through first.',
+    items:[{kind:'note',text:passage}],
+    check:'Which part of this excerpt do you want to understand?',
+    hint:'Pick one equation or unfamiliar term and ask about it.'
+  };
+}
+
 export const demonstration={
   goal:'Ohm’s law · a worked example',
   notes:'An ideal 12 V DC source is connected across one 6 Ω resistor. Ohm’s law relates voltage V, current I and resistance R: V = IR.',
