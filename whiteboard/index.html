@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f3f6fb">
+<title>Mritha · Engineering whiteboard</title>
+<link rel="stylesheet" href="board.css?v=1">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="./"><span aria-hidden="true">✳</span> mritha <small>Engineering whiteboard</small></a>
+  <a class="chat-link" href="../">Chat and voice ↗</a>
+</header>
+<main>
+  <div class="intro"><h1>Engineering whiteboard</h1><p>Ask an engineering question to draw a sketch and work through the equations.</p></div>
+  <form id="question-form">
+    <label class="sr" for="question">Engineering question</label>
+    <textarea id="question" rows="2" maxlength="1200" placeholder="Sketch a 12 V divider with R₁ = 2 kΩ and R₂ = 1 kΩ"></textarea>
+    <button class="primary" type="submit">Draw and explain <span aria-hidden="true">↗</span></button>
+  </form>
+  <p id="status" role="status"></p>
+  <div class="layout">
+    <aside class="library card">
+      <h2>Topics</h2><div id="topics" class="topics"></div>
+      <details id="tutor-panel">
+        <summary>Ask the AI tutor</summary>
+        <form id="tutor-form">
+          <label for="followup" class="sr">Tutor question</label>
+          <textarea id="followup" rows="3" maxlength="900" placeholder="Ask a follow-up or about another topic"></textarea>
+          <button type="submit" id="tutor-send">Ask tutor</button>
+          <button type="button" id="tutor-stop" hidden>Stop</button>
+        </form>
+        <p class="muted">Optional text explanation. First use loads about 512 MB. Check AI explanations against course sources.</p>
+        <div id="tutor-answer" role="status"></div>
+      </details>
+    </aside>
+    <section class="board card" aria-label="Sketch">
+      <div class="board-head"><div><p id="subject"></p><h2 id="lesson-title"></h2></div>
+        <div class="tools">
+          <button type="button" id="pen" aria-pressed="false">Draw</button>
+          <button type="button" id="undo" disabled>Undo</button>
+          <button type="button" id="clear" disabled>Clear ink</button>
+        </div>
+      </div>
+      <canvas id="sketch" width="1600" height="896" role="img" aria-label="Engineering sketch"></canvas>
+      <div class="board-foot"><p id="result"></p><button type="button" id="save">Save PNG ↓</button></div>
+      <form id="parameters" class="inputs" aria-label="Example values"></form>
+    </section>
+    <aside class="notes card" aria-label="Worked solution">
+      <div class="notes-head"><h2>Worked solution</h2><button type="button" id="copy">Copy</button></div>
+      <p id="assumption" class="muted"></p>
+      <ol id="steps"></ol>
+      <a id="source" target="_blank" rel="noopener noreferrer"></a>
+    </aside>
+  </div>
+</main>
+<script type="module" src="board.js?v=1"></script>
+</body>
+</html>

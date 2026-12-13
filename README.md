@@ -2,6 +2,14 @@
 
 [Open the deployed app](https://lsreejith443-gif.github.io/mritha-voice-chat/)
 
+[Open the engineering whiteboard](https://lsreejith443-gif.github.io/mritha-voice-chat/whiteboard/)
+
+## Engineering whiteboard
+
+Type a supported question or choose a topic. The board draws a labeled sketch, lists the assumptions, and shows how to write the solution. Edit the inputs below the sketch to recalculate, use **Draw** for annotations, and use **Save PNG** or **Copy** to take the work out of the browser.
+
+The first five lessons cover single-point-load beam reactions, unloaded voltage dividers, RC charging, one pair of external spur gears, and linear-elastic axial tension. Each lesson cites a course resource. Board formulas and drawings are implemented in `whiteboard/lessons.js` and `whiteboard/sketch.js`. Unmatched questions get an option for a text explanation instead of a sketch. The optional tutor in `whiteboard/tutor.js` loads the browser’s Qwen model on demand. Engineering fine-tuning was deferred because this small model previously made basic factual errors. The verified board examples calculate their answers independently of the tutor.
+
 Type into the chat box and press **Send** or Enter. Shift+Enter adds a line break. To speak and hear replies, select **Start voice chat** and pause after speaking so the browser can finalize your turn. **Mute mic** pauses capture. **Stop reply** interrupts a reply. **End voice chat** stops the session. The transcript and previous conversations are available in the same browser.
 
 ## How a turn works
