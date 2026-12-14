@@ -11,7 +11,7 @@ Mritha is an AI voice assistant created by Sreejith L. Confirm that you are at l
 - **Age confirmation** is a self-attestation saved in the current browser. It is a client-side gate.
 - **Speech recognition** uses the browser's Speech Recognition API, which can rely on a vendor-hosted service. The app tries up to three interpretations, corrects familiar transcription errors, and asks for clarification when competing answers are too close to call. Corrected turns are labeled **You · interpreted**.
 - **Speech output** uses a recognized local female browser voice when available for faster playback. Kokoro runs on the device as the alternative. A browser voice and Kokoro can sound different.
-- **Fast answers** cover identity, basic arithmetic, and a small set of common facts without starting Qwen. Model-generated replies use a shorter context window and answer budget. General questions can still be slow or inaccurate.
+- **Fast answers** cover identity, basic arithmetic, and a small set of common facts without starting Qwen. For example, the heat and temperature distinction follows [OpenStax University Physics](https://openstax.org/books/university-physics-volume-2/pages/1-4-heat-transfer-specific-heat-and-calorimetry). Model-generated replies use a shorter context window and answer budget. General questions can still be slow or inaccurate.
 - **Chat history** stays in local storage. The context window contains only recent turns. The current runtime uses the pinned base checkpoint and the persona prompt. The older adapters and training scripts are retained for reference.
 
 ## Run locally

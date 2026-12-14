@@ -1,5 +1,5 @@
 import {introduction,identityAnswer,illegalRequestAnswer} from './persona.js?v=fast1';
-import {resolveSpeech,wordQuestion,quickFact} from './speech-input.js?v=fast1';
+import {resolveSpeech,wordQuestion,quickFact} from './speech-input.js?v=fast2';
 
 const byId = id => document.getElementById(id);
 const status = byId('status'), log = byId('log'), mic = byId('mic'), scroll = byId('scroll');
@@ -112,10 +112,20 @@ function speakReply(text){
       const utterance=new SpeechSynthesisUtterance(text);
       utterance.voice=selected;
       utterance.lang=selected.lang;
-      for(const event of ['onstart','onresume','onpause','onend'])utterance[event]=voice[event];
-      utterance.onerror=()=>{if(speaking===voice)onError();};
+      function clearStart(){clearTimeout(startTimer);}
+      const startTimer=setTimeout(()=>{
+        utterance.onstart=utterance.onend=utterance.onerror=null;
+        synthesis.cancel();
+        if(speaking===voice)onError();
+      },6000);
+      voice.cancel=clearStart;
+      utterance.onstart=()=>{clearStart();voice.onstart();};
+      utterance.onresume=voice.onresume;
+      utterance.onpause=voice.onpause;
+      utterance.onend=()=>{clearStart();voice.onend();};
+      utterance.onerror=()=>{clearStart();if(speaking===voice)onError();};
       synthesis.speak(utterance);
-    }catch{onError();}
+    }catch{voice.cancel?.();onError();}
   }
   function fallback(){
     if(!browserTried && preferredVoice && synthesis)browserSpeech(preferredVoice,voice.onerror);

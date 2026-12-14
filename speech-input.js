@@ -82,7 +82,7 @@ function numberFromSpeech(value){
 function arithmetic(text){
   const question=text.toLowerCase().replace(/\s+/g,' ').trim().replace(/[?!]$|\.(?=\s*$)/g,'').trim()
     .replace(/^(?:please )?(?:(?:what is|what’s|what's|calculate|work out|tell me)\s+)/,'')
-    .replace(/\s+(?:please|give a short answer)$/,'');
+    .replace(/(?:\s*[?.!]\s*|\s+)(?:please|give a short answer)$/,'');
   const match=/^(.+?)\s*(plus|minus|times|multiplied by|divided by|percent of|[%]\s*of|[+*/×÷]|\s-\s|(?<=\d)-(?=\d))\s*(.+)$/.exec(question);
   if(!match)return;
   const left=numberFromSpeech(match[1].trim()), right=numberFromSpeech(match[3].trim());
@@ -97,10 +97,15 @@ function arithmetic(text){
     if(right===0)return 'Division by zero is undefined.';
     answer=left/right;
   }
-  return 'The answer is '+Number(answer.toPrecision(12)).toLocaleString('en-US',{maximumFractionDigits:12})+'.';
+  const rounded=Number(answer.toPrecision(12));
+  const digits=rounded!==0 && Math.abs(rounded)<1e-10
+    ? String(rounded) : rounded.toLocaleString('en-US',{maximumFractionDigits:12});
+  return 'The answer is '+digits+'.';
 }
 
 const facts=[
+  // OpenStax University Physics 2, §1.4, Heat Transfer, Specific Heat, and Calorimetry.
+  [/^(?:(?:explain|what is|what's|tell me) (?:the )?difference between (?:heat and temperature|temperature and heat)|how (?:is|are) (?:heat and temperature different|heat different from temperature))\b/, 'Temperature tells you how hot or cold something is. Heat is energy transferred from one thing to another because their temperatures differ.'],
   [/^(?:why (?:do|are) (?:the )?leaves (?:look )?green|what makes (?:the )?leaves green)\b/, 'Leaves look green because chlorophyll absorbs red and blue light more strongly and reflects or transmits more green light.'],
   [/^(?:what is|what's|define|explain) (?:a )?(?:capacitor|capacitance)(?: in (?:simple terms|a circuit)| briefly| please)?$/, 'A capacitor stores separated electric charge on two conductors. For a given voltage, a higher capacitance means it stores more charge.'],
   [/^(?:what (?:is|does)|what's|explain|define) ohm'?s law(?: say| mean| please)?$/, 'Ohm’s law says voltage equals current times resistance: V equals I times R. For example, 12 volts across 6 ohms gives 2 amperes.'],
