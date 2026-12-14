@@ -1,4 +1,5 @@
-import {introduction,identityAnswer,illegalRequestAnswer} from './persona.js?v=voice18a';
+import {introduction,identityAnswer,illegalRequestAnswer} from './persona.js?v=fast1';
+import {resolveSpeech,wordQuestion,quickFact} from './speech-input.js?v=fast1';
 
 const byId = id => document.getElementById(id);
 const status = byId('status'), log = byId('log'), mic = byId('mic'), scroll = byId('scroll');
@@ -53,13 +54,16 @@ function drawPortrait(phase = 0) {
 }
 drawPortrait();
 
-let frame, speaking, preferredVoice;
+let frame, speaking, preferredVoice, localVoice;
 let speechIssue = '';
 function chooseVoice(){
   const voices = synthesis?.getVoices() || [];
   const english = voices.filter(voice => /^en(?:[-_]|$)/i.test(voice.lang));
   const female = english.filter(voice => /\b(female|aria|jenny|sonia|michelle|emma|zira|samantha|karen|moira|tessa|veena|susan|serena)\b/i.test(voice.name));
-  preferredVoice = female.find(voice => /natural|neural|premium|enhanced/i.test(voice.name)) || female[0];
+  const natural=voice=>/natural|neural|premium|enhanced/i.test(voice.name);
+  const local=female.filter(voice=>voice.localService===true);
+  localVoice=local.find(natural)||local[0];
+  preferredVoice=female.find(natural)||female[0];
 }
 chooseVoice();
 synthesis?.addEventListener('voiceschanged', chooseVoice);
@@ -83,6 +87,7 @@ function speakReply(text){
     frame=requestAnimationFrame(animate);
   }
   voice.onstart=voice.onresume=()=>{
+    if(speaking!==voice)return;
     voice.started=true;
     refresh();
     if(speaking===voice && !matchMedia('(prefers-reduced-motion: reduce)').matches){
@@ -99,51 +104,63 @@ function speakReply(text){
     cancelSpeech();speechIssue='Voice playback is unavailable on this device.';
     active=false;releaseRuntime();refresh(speechIssue);
   };
-  function fallback(){
+  let browserTried=false;
+  function browserSpeech(selected,onError){
     if(speaking!==voice)return;
-    if(!preferredVoice || !synthesis){voice.onerror();return;}
-    const utterance=new SpeechSynthesisUtterance(text);
-    utterance.voice=preferredVoice;
-    utterance.lang=preferredVoice.lang;
-    for(const event of ['onstart','onresume','onpause','onend','onerror'])utterance[event]=voice[event];
-    synthesis.speak(utterance);
-  }
-  try{if(audioContext)prepareVoice();}catch{fallback();return;}
-  if(!audioContext || !voiceWorker){fallback();return;}
-  const id=++speechSequence;
-  const worker=voiceWorker;
-  const timer=setTimeout(()=>{cleanup();fallback();},150000);
-  function cleanup(){
-    clearTimeout(timer);
-    worker.removeEventListener('message',received);
-    worker.removeEventListener('error',failed);
-  }
-  function failed(){cleanup();fallback();}
-  function received({data}){
-    if(data.id!==id)return;
-    cleanup();
-    if(speaking!==voice)return;
-    if(data.error || audioContext.state!=='running'){fallback();return;}
+    browserTried=true;
     try{
-      const buffer=audioContext.createBuffer(1,data.audio.length,data.sampleRate);
-      buffer.copyToChannel(data.audio,0);
-      const source=audioContext.createBufferSource();
-      source.buffer=buffer;
-      source.connect(audioContext.destination);
-      source.onended=voice.onend;
-      voice.cancel=()=>source.stop();
-      source.start();
-      voice.onstart();
-    }catch{fallback();}
+      const utterance=new SpeechSynthesisUtterance(text);
+      utterance.voice=selected;
+      utterance.lang=selected.lang;
+      for(const event of ['onstart','onresume','onpause','onend'])utterance[event]=voice[event];
+      utterance.onerror=()=>{if(speaking===voice)onError();};
+      synthesis.speak(utterance);
+    }catch{onError();}
   }
-  voice.cancel=()=>{
-    cleanup();
-    worker.terminate();
-    if(voiceWorker===worker)voiceWorker=null;
-  };
-  worker.addEventListener('message',received);
-  worker.addEventListener('error',failed);
-  worker.postMessage({id,text});
+  function fallback(){
+    if(!browserTried && preferredVoice && synthesis)browserSpeech(preferredVoice,voice.onerror);
+    else voice.onerror();
+  }
+  function synthesize(){
+    if(speaking!==voice)return;
+    try{if(audioContext)prepareVoice();}catch{fallback();return;}
+    if(!audioContext || !voiceWorker){fallback();return;}
+    const id=++speechSequence,worker=voiceWorker;
+    const timer=setTimeout(failed,150000);
+    function cleanup(){
+      clearTimeout(timer);
+      worker.removeEventListener('message',received);
+      worker.removeEventListener('error',failed);
+    }
+    function failed(){cleanup();fallback();}
+    function received({data}){
+      if(data.id!==id)return;
+      cleanup();
+      if(speaking!==voice)return;
+      if(data.error || audioContext.state!=='running'){fallback();return;}
+      try{
+        const buffer=audioContext.createBuffer(1,data.audio.length,data.sampleRate);
+        buffer.copyToChannel(data.audio,0);
+        const source=audioContext.createBufferSource();
+        source.buffer=buffer;
+        source.connect(audioContext.destination);
+        source.onended=voice.onend;
+        voice.cancel=()=>source.stop();
+        source.start();
+        voice.onstart();
+      }catch{fallback();}
+    }
+    voice.cancel=()=>{
+      cleanup();
+      worker.terminate();
+      if(voiceWorker===worker)voiceWorker=null;
+    };
+    worker.addEventListener('message',received);
+    worker.addEventListener('error',failed);
+    worker.postMessage({id,text});
+  }
+  if(localVoice&&synthesis)browserSpeech(localVoice,synthesize);
+  else synthesize();
 }
 function refresh(message){
   mic.textContent=active?'End voice chat':'Start voice chat';
@@ -171,7 +188,7 @@ function pauseMic(){
   if(listening){discard=true;recognition.abort();}
 }
 function getWorker(){
-  engine ??= new Worker(new URL('./engine.js?v=voice18a',import.meta.url),{type:'module'});
+  engine ??= new Worker(new URL('./engine.js?v=fast1',import.meta.url),{type:'module'});
   return engine;
 }
 function cancelReply(){
@@ -192,23 +209,28 @@ function releaseRuntime(){
   audioContext=null;
   context?.close().catch(()=>{});
 }
-function addMessage(role,text){
+function addMessage(role,text,original){
   const box=document.createElement('div'),label=document.createElement('b'),body=document.createElement('span');
   box.className='message '+role;
   label.textContent=role==='user'?'You':'Mritha';
+  if(original && original!==text){
+    label.textContent='You · interpreted';
+    label.title='Originally heard: '+original;
+  }
   body.textContent=text;
   box.append(label,body); log.append(box);
   scroll.scrollTop=scroll.scrollHeight;
   return body;
 }
-function directAnswer(messages){
-  const text=messages.at(-1).content.trim();
-  const question=text.toLowerCase().replace(/[’]/g,"'").replace(/[^a-z0-9' ]/g,' ').replace(/\s+/g,' ').trim();
+function directAnswer(text){
+  const question=wordQuestion(text);
   const identity=identityAnswer(question);
   if(identity)return identity;
   const boundary=illegalRequestAnswer(question);
   if(boundary)return boundary;
-  const userName=messages.filter(message=>message.role==='user').map(message=>
+  const fact=quickFact(text);
+  if(fact)return fact;
+  const userName=[...history,{role:'user',content:text}].filter(message=>message.role==='user').map(message=>
     /(?:^|[.!?]\s+)(?:my name is|call me)\s+([\p{L}][\p{L}'’-]*(?:[ ]+[\p{L}][\p{L}'’-]*){0,3})(?=[.!?,]|$)/iu.exec(message.content)?.[1]
   ).filter(Boolean).at(-1);
   if (/\b(?:what (?:can you do|you can do|are your capabilities)|how (?:can|could) you help(?: me)?|what can you help (?:me )?with)\b/.test(question)){
@@ -227,7 +249,7 @@ function directAnswer(messages){
     return "I don't have live information in this chat. If you share what you're looking at, I can help you make sense of it.";
   }
   if (/^(?:what did i (?:just|last) say|what was my last message)$/.test(question)){
-    const previous=messages.slice(0,-1).findLast(message=>message.role==='user');
+    const previous=history.findLast(message=>message.role==='user');
     return previous ? "You said: "+previous.content : "This is your first message in this conversation.";
   }
   if (/\b(?:the )?sun (?:goes|moves|turns|orbits|revolves)(?: around)? (?:the )?earth\b/.test(question)){
@@ -243,23 +265,25 @@ function directAnswer(messages){
   if(newActivity){
     return "How has learning "+newActivity+" been going for you so far?";
   }
-  if (messages.length===1 && /^(?:tell me more|what about that|what did (?:i|we) say|what does (?:that|it) mean)$/.test(question)){
+  if (!history.length && /^(?:tell me more|what about that|what did (?:i|we) say|what does (?:that|it) mean)$/.test(question)){
     return "What are you referring to? Give me a little context and I'll try to help.";
   }
 }
 
-function ask(text){
-  const turn={user:addMessage('user',text),reply:addMessage('assistant','…')};
+function ask({text,original,clarify}){
+  const turn={user:addMessage('user',text,original),reply:addMessage('assistant','…')};
   pending=turn;
   refresh();
   const messages=[...history,{role:'user',content:text}];
-  const grounded=directAnswer(messages);
+  const grounded=clarify?'I didn’t catch that clearly. Could you repeat the question?':directAnswer(text);
   if(grounded){
     turn.reply.textContent=grounded;
     if(active)speakReply(grounded);
     pending=null;
-    history.push({role:'user',content:text},{role:'assistant',content:grounded});
-    saveThread();
+    if(!clarify){
+      history.push({role:'user',content:text},{role:'assistant',content:grounded});
+      saveThread();
+    }
     refresh(speechIssue);
     return;
   }
@@ -293,12 +317,15 @@ function ask(text){
 }
 if(recognition){
   recognition.lang=navigator.language || 'en-US';
+  recognition.maxAlternatives=3;
   recognition.onresult=event=>{
-    const text=event.results[event.resultIndex]?.[0]?.transcript.trim();
-    if(text && active && !muted && !discard && !pending){
-      ask(text);
-      pauseMic();
-    }
+    if(!active||muted||discard||pending||speaking)return;
+    const result=event.results[event.resultIndex];
+    if(!result||result.isFinal===false)return;
+    const input=resolveSpeech(Array.from(result),directAnswer);
+    if(!input)return;
+    pauseMic();
+    ask(input);
   };
   recognition.onend=()=>{listening=false;refresh();};
   recognition.onerror=event=>{
@@ -318,7 +345,7 @@ mic.onclick=()=>{
   muted=false;
   if(!active){pauseMic();cancelReply();releaseRuntime();refresh();return;}
   unlockAudio();
-  try{prepareVoice();}catch{}
+  chooseVoice();
   recognition.onend=()=>{listening=false;refresh();};
   if(history.length){refresh();listen();return;}
   if(!log.childElementCount)addMessage('assistant',introduction);
@@ -383,5 +410,6 @@ byId('confirm-age').onclick=()=>{
   mic.focus();
 };
 try{if(localStorage.getItem(ageKey)==='yes')enterVoiceChat();}catch{}
+
 
 

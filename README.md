@@ -9,7 +9,9 @@ Mritha is an AI voice assistant created by Sreejith L. Confirm that you are at l
 - **Identity** is defined in `persona.js`. The first spoken introduction and common identity and creator questions use that shared definition. Every model request also includes the same identity, separately from saved conversation history.
 - **Adult conversation** is covered by the prompt in `persona.js`. Mritha can discuss lawful and sensitive subjects, including consensual adult topics. The prompt excludes assistance in planning, carrying out, or concealing illegal activity. The small local model can still misinterpret or decline a question.
 - **Age confirmation** is a self-attestation saved in the current browser. It is a client-side gate.
-- **Speech recognition** uses the browser's Speech Recognition API, which can rely on a vendor-hosted service. The chat model and Kokoro speech synthesis run on the device. The page can use a recognized female browser voice if Kokoro playback fails.
+- **Speech recognition** uses the browser's Speech Recognition API, which can rely on a vendor-hosted service. The app tries up to three interpretations, corrects familiar transcription errors, and asks for clarification when competing answers are too close to call. Corrected turns are labeled **You · interpreted**.
+- **Speech output** uses a recognized local female browser voice when available for faster playback. Kokoro runs on the device as the alternative. A browser voice and Kokoro can sound different.
+- **Fast answers** cover identity, basic arithmetic, and a small set of common facts without starting Qwen. Model-generated replies use a shorter context window and answer budget. General questions can still be slow or inaccurate.
 - **Chat history** stays in local storage. The context window contains only recent turns. The current runtime uses the pinned base checkpoint and the persona prompt. The older adapters and training scripts are retained for reference.
 
 ## Run locally
@@ -28,6 +30,7 @@ Open `http://127.0.0.1:8000/` in a browser that supports speech recognition, suc
 | --- | --- |
 | `index.html`, `studio.css` | Age confirmation, voice controls, and transcript |
 | `persona.js` | Name, creator, and conversation prompt |
+| `speech-input.js` | Transcript corrections, recognition alternatives, arithmetic, and common facts |
 | `studio.js` | Local history, microphone, speech playback, and fixed answers |
 | `engine.js` | Qwen loading, recent context, and echo checks |
 | `voice.js` | Kokoro voice selection and continuous audio buffering |

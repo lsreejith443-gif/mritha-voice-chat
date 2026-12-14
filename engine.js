@@ -1,4 +1,4 @@
-import {conversationPrompt,consistentIdentity} from './persona.js?v=voice18a';
+import {conversationPrompt,consistentIdentity} from './persona.js?v=fast1';
 
 let loading;
 const modelId='onnx-community/Qwen2.5-0.5B-Instruct';
@@ -64,6 +64,16 @@ function removeEcho(answer, question){
   return remaining;
 }
 
+function usableReply(answer,question){
+  const candidate=removeEcho(answer,question);
+  if(!candidate||/^(?:i understand[.,!]?\s*)?(?:what can you do|what is your question|what did you ask)\s*[?.!]*$/i.test(candidate))return '';
+  if(/^(?:i understand|sure|okay)[.!]*$/i.test(candidate))return '';
+  const sentences=Array.from(sentenceSegments.segment(candidate),({segment})=>segment);
+  const finished=sentences.filter(sentence=>/[.!?][”'"]?\s*$/.test(sentence));
+  return sentences.length>1 && finished.length
+    ? finished.slice(0,3).join('').trim() : candidate;
+}
+
 self.addEventListener('message', async ({ data }) => {
   if (data.type === 'prepare') {
     try { await loadModel(); } catch { /* A later message retries. */ }
@@ -71,33 +81,27 @@ self.addEventListener('message', async ({ data }) => {
   }
   try {
     const generator=await loadModel();
-    const messages = data.slice(-17).map(message=>({...message,content:message.content.replace(/<\|[^|]*\|>/g,'')}));
+    const messages = data.slice(-9).map(message=>({...message,content:message.content.replace(/<\|[^|]*\|>/g,'')}));
     const instruction={role:'system',content:conversationPrompt};
-    const examples=[
-      {role:'user',content:'Bats are blind, right?'},
-      {role:'assistant',content:'Bats can see. Many also use echolocation to find their way in the dark.'},
-      {role:'user',content:'It happened again.'},
-      {role:'assistant',content:'What happened? I want to make sure I understand.'},
-      {role:'user',content:'I am learning piano and my hands feel tired.'},
-      {role:'assistant',content:'Learning piano can take a lot of practice. How long have you been playing?'}
-    ];
-    const dialogue=()=>[instruction,...examples,...messages];
+    const dialogue=()=>[instruction,...messages];
     const tokens = () => generator.tokenizer.apply_chat_template(dialogue(), { tokenize:true, add_generation_prompt:true, return_tensor:false }).length;
-    while (messages.length > 1 && tokens() > 1750) messages.splice(messages.length > 3 ? 2 : 0,2);
-    if (tokens() > 1750) throw Error('Please shorten your message.');
+    while (messages.length > 1 && tokens() > 760) messages.splice(0,2);
+    if (tokens() > 1200){
+      self.postMessage({answer:'Could you break that into one shorter question?'});
+      return;
+    }
     const question=messages.at(-1).content;
     const olderReplies=new Set(messages.slice(0,-1).filter(message=>message.role==='assistant')
       .map(message=>echoWords(message.content)).filter(words=>words.length>=4).map(words=>words.join(' ')));
-    const generationOptions={max_new_tokens:80,do_sample:false,repetition_penalty:1};
-    const generateAnswer=async input=>{
-      const [result]=await generator(input,generationOptions);
-      const candidate=removeEcho(result.generated_text.at(-1).content,question);
+    const generateAnswer=async (input,maxTokens)=>{
+      const [result]=await generator(input,{max_new_tokens:maxTokens,do_sample:false,repetition_penalty:1});
+      const candidate=usableReply(result.generated_text.at(-1).content,question);
       return olderReplies.has(echoWords(candidate).join(' '))?'':candidate;
     };
-    let answer=await generateAnswer(dialogue());
+    let answer=await generateAnswer(dialogue(),56);
     if(!answer){
       const retryInstruction={...instruction,content:instruction.content+" Start with the requested information. For small talk, give a relevant response or ask a specific follow-up. If you cannot answer, say so briefly."};
-      answer=await generateAnswer([retryInstruction,...messages.slice(-5)]);
+      answer=await generateAnswer([retryInstruction,...messages.slice(-3)],34);
     }
     if(!answer){
       self.postMessage({answer:"I’m having trouble answering that. Could you ask it another way?"});
@@ -121,3 +125,4 @@ self.addEventListener('message', async ({ data }) => {
     self.postMessage({error: error.message || 'Model unavailable'});
   }
 });
+
