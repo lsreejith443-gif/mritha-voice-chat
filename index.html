@@ -3,14 +3,22 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#191e18">
-<title>Mritha · Chat and voice</title><link rel="stylesheet" href="studio.css?v=webchat1">
+<title>Mritha · Voice chat</title><link rel="stylesheet" href="studio.css?v=voice18a">
 </head>
 <body>
-<header><a href="./" class="brand">✳ mritha</a><a href="./study/" style="margin-left:auto;color:#e4cdff;font-size:14px">Study room ↗</a><button id="fresh" type="button">New chat</button></header>
-<main>
+<header><a href="./" class="brand">✳ mritha</a><button id="fresh" type="button" hidden>New chat</button></header>
+<section id="age-gate" class="age-gate" aria-labelledby="age-title">
+<div class="age-label">18+</div>
+<h1 id="age-title">Welcome to Mritha</h1>
+<p>This voice chat is for adults aged 18 and over.</p>
+<div class="controls"><button id="confirm-age" type="button">I am 18 or older</button><a href="https://lsreejith443-gif.github.io/">Leave</a></div>
+</section>
+<main id="app" hidden>
 <section class="stage" aria-label="Voice chat with Mritha">
 <canvas id="portrait" width="700" height="580" aria-hidden="true"></canvas>
-<h1>Talk to Mritha</h1><p id="status" role="status"></p>
+<h1>Talk to Mritha</h1>
+<p class="credit">AI voice assistant created by Sreejith L</p>
+<p id="status" role="status"></p>
 <div class="controls">
 <button id="mute" type="button" aria-pressed="false">Mute mic</button>
 <button id="mic" type="button" aria-pressed="false">Start voice chat</button>
@@ -20,14 +28,9 @@
 <section class="conversation" aria-label="Chat with Mritha">
 <div class="bar"><h2>Chat</h2><select id="threads" aria-label="Conversation history"></select></div>
 <div id="scroll"><div id="log"></div></div>
-<form id="composer">
-<label for="prompt" class="sr-only">Message Mritha</label>
-<textarea id="prompt" rows="2" maxlength="2000" placeholder="Message Mritha…" required></textarea>
-<button id="send" type="submit">Send</button>
-</form>
 </section>
 </main>
-<script type="module" src="studio.js?v=webchat2"></script>
+<script type="module" src="studio.js?v=voice18a"></script>
 </body></html>
 
 

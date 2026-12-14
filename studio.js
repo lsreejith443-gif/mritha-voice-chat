@@ -1,7 +1,10 @@
+import {introduction,identityAnswer,illegalRequestAnswer} from './persona.js?v=voice18a';
+
 const byId = id => document.getElementById(id);
 const status = byId('status'), log = byId('log'), mic = byId('mic'), scroll = byId('scroll');
 const mute = byId('mute'), stop = byId('stop'), threads = byId('threads');
-const composer=byId('composer'), prompt=byId('prompt'), send=byId('send');
+const ageKey='mritha:voice:age-confirmed';
+let ageConfirmed=false;
 const synthesis = window.speechSynthesis;
 const AudioContextClass = window.AudioContext || window.webkitAudioContext;
 let audioContext, voiceWorker, speechSequence = 0;
@@ -149,10 +152,9 @@ function refresh(message){
   mute.setAttribute('aria-pressed', String(muted));
   mute.disabled=!active;
   stop.disabled=!pending && !speaking;
-  send.disabled=Boolean(pending || speaking);
   status.textContent=message || (speaking?(speaking.started?'Mritha is speaking…':'Preparing Mritha’s voice…'):pending?'Mritha is thinking…':
     active?(muted?'Microphone muted':listening?'Listening…':'Getting ready to listen…'):
-    recognition?'Type a message or start voice chat.':'Type a message. Voice recognition is unavailable in this browser.');
+    recognition?'Start voice chat and speak when Mritha is listening.':'Voice recognition is unavailable in this browser.');
   clearTimeout(restartTimer);
   if(active && !muted && !listening && !pending && !speaking){
     restartTimer=setTimeout(listen,220);
@@ -169,15 +171,8 @@ function pauseMic(){
   if(listening){discard=true;recognition.abort();}
 }
 function getWorker(){
-  engine ??= new Worker(new URL('./engine.js?v=webchat2',import.meta.url),{type:'module'});
+  engine ??= new Worker(new URL('./engine.js?v=voice18a',import.meta.url),{type:'module'});
   return engine;
-}
-function warmUp(){
-  try{
-    const worker=getWorker();
-    worker.onerror=()=>{if(engine===worker){engine.terminate();engine=null;}};
-    worker.postMessage({type:'prepare'});
-  }catch{}
 }
 function cancelReply(){
   if(pending){
@@ -209,27 +204,24 @@ function addMessage(role,text){
 function directAnswer(messages){
   const text=messages.at(-1).content.trim();
   const question=text.toLowerCase().replace(/[’]/g,"'").replace(/[^a-z0-9' ]/g,' ').replace(/\s+/g,' ').trim();
+  const identity=identityAnswer(question);
+  if(identity)return identity;
+  const boundary=illegalRequestAnswer(question);
+  if(boundary)return boundary;
   const userName=messages.filter(message=>message.role==='user').map(message=>
     /(?:^|[.!?]\s+)(?:my name is|call me)\s+([\p{L}][\p{L}'’-]*(?:[ ]+[\p{L}][\p{L}'’-]*){0,3})(?=[.!?,]|$)/iu.exec(message.content)?.[1]
   ).filter(Boolean).at(-1);
-  if (/\b(?:your (?:real )?name|what (?:are|were) you called|what (?:do|should|can) (?:i|we) call you|who are you|what are you)\b/.test(question)){
-    return "My name is Mritha. I'm your AI voice assistant.";
-  }
   if (/\b(?:what (?:can you do|you can do|are your capabilities)|how (?:can|could) you help(?: me)?|what can you help (?:me )?with)\b/.test(question)){
-    return "We can talk through ideas, practice a conversation, or chat about your day. You can type a message or start voice chat.";
+    return "I’m here to talk. We can chat about your day, explore an idea, or practice a conversation together.";
   }
   if (/\b(?:what(?:'s| is) my name|do you (?:know|remember) my name|what (?:did i ask you to|do you) call me)\b/.test(question)){
     return userName ? "You told me to call you "+userName+"." : "I don't have your name in this conversation yet. What should I call you?";
   }
   if (/^(?:my name is|call me)\b/.test(question) && userName && !text.includes('?')){
-    return "Nice to meet you, "+userName+". I'm Mritha.";
+    return "Nice to meet you, "+userName+". "+introduction;
   }
   if (/^(?:(?:are you|you are|you're|youre|can you be) (?:really )?(?:(?:a|an|the) )?(?:flying )?(?:bird|parrot|eagle|animal|human|person)(?: (?:right|aren't you))?|(?:can|do) you fly)$/.test(question)){
-    return "I'm Mritha, an AI voice assistant. I don't have a physical body or the ability to fly.";
-  }
-  if (/\b(?:write|generate|create|show|give|build|debug|fix|implement|provide|make|produce|send)\b.{0,65}\b(?:code|script|program|python|javascript|typescript|sql|html|bash|powershell|pseudocode|function|command line)\b/.test(question)
-      || /\b(?:code|program|script) (?:this|that|it|me|a|an)\b/.test(question)){
-    return "I keep this chat code-free. We can talk through what you're trying to do in plain language.";
+    return introduction+" I don’t have a physical body or the ability to fly.";
   }
   if (/\b(?:latest news|current time|current weather|weather (?:today|tomorrow|right now)|stock price right now|news today)\b/.test(question)){
     return "I don't have live information in this chat. If you share what you're looking at, I can help you make sense of it.";
@@ -256,7 +248,7 @@ function directAnswer(messages){
   }
 }
 
-function ask(text,{typed=false}={}){
+function ask(text){
   const turn={user:addMessage('user',text),reply:addMessage('assistant','…')};
   pending=turn;
   refresh();
@@ -274,7 +266,6 @@ function ask(text,{typed=false}={}){
   function fail(){
     if(pending!==turn)return;
     cancelReply();
-    if(typed && !prompt.value)prompt.value=text;
     active=false;
     releaseRuntime();
     refresh('Could not get a reply. Try again.');
@@ -300,20 +291,6 @@ function ask(text,{typed=false}={}){
     worker.postMessage(messages);
   }catch{fail();}
 }
-composer.onsubmit=event=>{
-  event.preventDefault();
-  const text=prompt.value.trim();
-  if(!text || pending || speaking)return;
-  pauseMic();
-  prompt.value='';
-  ask(text,{typed:true});
-};
-prompt.onkeydown=event=>{
-  if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){
-    event.preventDefault();
-    composer.requestSubmit();
-  }
-};
 if(recognition){
   recognition.lang=navigator.language || 'en-US';
   recognition.onresult=event=>{
@@ -336,15 +313,16 @@ if(recognition){
 }
 mic.disabled=!recognition;
 mic.onclick=()=>{
+  if(!ageConfirmed||!recognition)return;
   active=!active;
   muted=false;
   if(!active){pauseMic();cancelReply();releaseRuntime();refresh();return;}
   unlockAudio();
-  if(!engine)warmUp();
   try{prepareVoice();}catch{}
   recognition.onend=()=>{listening=false;refresh();};
-  refresh();
-  listen();
+  if(history.length){refresh();listen();return;}
+  if(!log.childElementCount)addMessage('assistant',introduction);
+  speakReply(introduction);
 };
 mute.onclick=()=>{
   muted=!muted;
@@ -382,7 +360,7 @@ function saveThread(){
 function openThread(chat){
   pauseMic();cancelReply();
   active=false;muted=false;
-  prompt.value='';
+  releaseRuntime();
   threadId=chat?.id || '';history=chat?.messages || [];
   log.replaceChildren();
   for(const item of history)addMessage(item.role,item.content);
@@ -391,8 +369,19 @@ function openThread(chat){
 }
 threads.onchange=()=>openThread(savedThreads().find(chat=>chat.id===threads.value));
 byId('fresh').onclick=()=>openThread();
-try{openThread(savedThreads().find(chat=>chat.id===localStorage.getItem(activeChatKey)));}
-catch{openThread();}
-warmUp();
+function enterVoiceChat(){
+  ageConfirmed=true;
+  byId('age-gate').hidden=true;
+  byId('app').hidden=false;
+  byId('fresh').hidden=false;
+  try{openThread(savedThreads().find(chat=>chat.id===localStorage.getItem(activeChatKey)));}
+  catch{openThread();}
+}
+byId('confirm-age').onclick=()=>{
+  try{localStorage.setItem(ageKey,'yes');}catch{}
+  enterVoiceChat();
+  mic.focus();
+};
+try{if(localStorage.getItem(ageKey)==='yes')enterVoiceChat();}catch{}
 
 

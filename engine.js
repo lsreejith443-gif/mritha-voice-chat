@@ -1,13 +1,8 @@
+import {conversationPrompt,consistentIdentity} from './persona.js?v=voice18a';
+
 let loading;
 const modelId='onnx-community/Qwen2.5-0.5B-Instruct';
 const revision='22942cb7d7ba4cc81bb4673549ca4d4614469b5e';
-const adapter=fetch(new URL('./dialogue-adapter.json?v=dialogue1',import.meta.url))
-  .then(async response=>{
-    if(!response.ok)return [];
-    const result=await response.json();
-    return result.model===modelId && result.revision===revision && Array.isArray(result.bias) ? result.bias : [];
-  })
-  .catch(()=>[]);
 function loadModel(){
   loading ??= import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2/dist/transformers.min.js')
     .catch(()=>import('https://unpkg.com/@huggingface/transformers@3.7.2/dist/transformers.min.js'))
@@ -75,13 +70,9 @@ self.addEventListener('message', async ({ data }) => {
     return;
   }
   try {
-    const [generator, weights] = await Promise.all([loadModel(), adapter]);
-    const adjustScores = (_, scores) => {
-      for (const [token, bias] of weights) scores.data[token] += bias;
-      return scores;
-    };
+    const generator=await loadModel();
     const messages = data.slice(-17).map(message=>({...message,content:message.content.replace(/<\|[^|]*\|>/g,'')}));
-    const instruction = {role:'system',content:"You are Mritha, a friendly voice conversation partner. Answer the user's latest message directly in one or two clear sentences. Never copy the user's question as your reply. Never write code, commands, scripts, or pseudocode. Correct clear factual mistakes politely and give a short reason. Ask one clarifying question when details are missing. Admit uncertainty. Keep your identity separate from the user."};
+    const instruction={role:'system',content:conversationPrompt};
     const examples=[
       {role:'user',content:'Bats are blind, right?'},
       {role:'assistant',content:'Bats can see. Many also use echolocation to find their way in the dark.'},
@@ -97,7 +88,7 @@ self.addEventListener('message', async ({ data }) => {
     const question=messages.at(-1).content;
     const olderReplies=new Set(messages.slice(0,-1).filter(message=>message.role==='assistant')
       .map(message=>echoWords(message.content)).filter(words=>words.length>=4).map(words=>words.join(' ')));
-    const generationOptions={logits_processor:[adjustScores],max_new_tokens:64,do_sample:false,repetition_penalty:1};
+    const generationOptions={max_new_tokens:80,do_sample:false,repetition_penalty:1};
     const generateAnswer=async input=>{
       const [result]=await generator(input,generationOptions);
       const candidate=removeEcho(result.generated_text.at(-1).content,question);
@@ -112,7 +103,6 @@ self.addEventListener('message', async ({ data }) => {
       self.postMessage({answer:"I’m having trouble answering that. Could you ask it another way?"});
       return;
     }
-    const looksLikeCode=/```|(?:^|\n)\s*(?:def |import |from [\w.]+ import |const [\w$]+\s*=|function [\w$]+\s*\(|SELECT\s+.+\s+FROM\s+|#!\/|<script\b)/i;
     const repeated=/(\b[\w' ]{9,65}[.!?])(?:\s*\1){2}/i;
     const oddAnimalComparison=/\bfish out of water\b|\bare you (?:a|an) (?:fish|bird|dog|cat|animal)\b/i.test(answer)
       && !/\b(?:fish|bird|dog|cat|animal)\b/i.test(question);
@@ -121,12 +111,12 @@ self.addEventListener('message', async ({ data }) => {
     let safeReply=answer;
     if(oddAnimalComparison){
       safeReply="Could you tell me a little more about that?";
-    }else if(looksLikeCode.test(answer)||repeated.test(answer)){
+    }else if(repeated.test(answer)){
       safeReply="Let's keep it conversational. Could you tell me what you'd like to talk through?";
     }else if(asksForAgreement && agreesWithoutChecking){
       safeReply="I can't verify that from what I know. Where did you hear it?";
     }
-    self.postMessage({answer:safeReply});
+    self.postMessage({answer:consistentIdentity(safeReply)});
   } catch (error) {
     self.postMessage({error: error.message || 'Model unavailable'});
   }
